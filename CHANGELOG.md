@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- LineChart supports a fixed vertical range through `YAxisCustomScaleFixed`.
+
 ## [0.22.0] - 09-Jun-2026
 
 ### Changed

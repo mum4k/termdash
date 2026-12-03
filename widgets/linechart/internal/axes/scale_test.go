@@ -16,6 +16,7 @@ package axes
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/kylelemons/godebug/pretty"
@@ -165,6 +166,53 @@ func TestYScale(t *testing.T) {
 			},
 			cellLabelTests: []cellLabelTest{
 				{0, NewValue(0, 2), false},
+			},
+		},
+		{
+			desc:            "fixed positive bounds span the full height",
+			min:             2.5,
+			max:             42.5,
+			graphHeight:     100,
+			nonZeroDecimals: 2,
+			mode:            YScaleModeFixed,
+			pixelToValueTests: []pixelToValueTest{
+				{399, 2.5, false},
+				{0, 42.5, false},
+			},
+			valueToPixelTests: []valueToPixelTest{
+				{2.5, 399, false},
+				{22.5, 199, false},
+				{42.5, 0, false},
+				{2.49, 0, true},
+				{42.51, 0, true},
+			},
+		},
+		{
+			desc:            "fixed opposite bounds can be far apart",
+			min:             -math.MaxFloat64,
+			max:             math.MaxFloat64,
+			graphHeight:     2,
+			nonZeroDecimals: 2,
+			mode:            YScaleModeFixed,
+			pixelToValueTests: []pixelToValueTest{
+				{7, -math.MaxFloat64, false},
+				{0, math.MaxFloat64, false},
+			},
+			valueToPixelTests: []valueToPixelTest{
+				{-math.MaxFloat64, 7, false},
+				{0, 3, false},
+				{math.MaxFloat64, 0, false},
+			},
+		},
+		{
+			desc:            "pixels stay within adjacent large bounds",
+			min:             math.Nextafter(math.MaxFloat64, 0),
+			max:             math.MaxFloat64,
+			graphHeight:     3,
+			nonZeroDecimals: 2,
+			mode:            YScaleModeFixed,
+			pixelToValueTests: []pixelToValueTest{
+				{9, math.Nextafter(math.MaxFloat64, 0), false},
 			},
 		},
 		{

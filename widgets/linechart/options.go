@@ -54,6 +54,9 @@ func (o *options) validate() error {
 		if math.IsNaN(o.yAxisCustomScale.min) || math.IsNaN(o.yAxisCustomScale.max) {
 			return fmt.Errorf("both the min(%v) and the max(%v) provided as custom Y scale must be valid numbers", o.yAxisCustomScale.min, o.yAxisCustomScale.max)
 		}
+		if o.yAxisMode == axes.YScaleModeFixed && (math.IsInf(o.yAxisCustomScale.min, 0) || math.IsInf(o.yAxisCustomScale.max, 0)) {
+			return fmt.Errorf("the fixed Y scale bounds must be finite, got min(%v) and max(%v)", o.yAxisCustomScale.min, o.yAxisCustomScale.max)
+		}
 		if o.yAxisCustomScale.min >= o.yAxisCustomScale.max {
 			return fmt.Errorf("the min(%v) must be less than the max(%v) provided as custom Y scale", o.yAxisCustomScale.min, o.yAxisCustomScale.max)
 		}
@@ -135,7 +138,7 @@ func YAxisAdaptive() Option {
 	})
 }
 
-// customScale is the custom scale provided via the YAxisCustomScale option.
+// customScale stores the bounds supplied by the custom Y scale options.
 type customScale struct {
 	min, max float64
 }
@@ -176,6 +179,16 @@ func YAxisCustomScale(min, max float64) Option {
 			max: max,
 		}
 		opts.yAxisMode = axes.YScaleModeAdaptive
+	})
+}
+
+// YAxisCustomScaleFixed fixes the Y axis to the given bounds. Samples outside
+// the bounds leave gaps in the line, like missing samples. Guides outside the
+// bounds are hidden. Both bounds must be finite, and min must be less than max.
+func YAxisCustomScaleFixed(min, max float64) Option {
+	return option(func(opts *options) {
+		opts.yAxisCustomScale = &customScale{min: min, max: max}
+		opts.yAxisMode = axes.YScaleModeFixed
 	})
 }
 

@@ -95,6 +95,18 @@ func TestLineChartDraws(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			desc:    "rejects an infinite bound for a fixed scale",
+			canvas:  image.Rect(0, 0, 3, 4),
+			opts:    []Option{YAxisCustomScaleFixed(-20, math.Inf(1))},
+			wantErr: true,
+		},
+		{
+			desc:    "rejects equal bounds for a fixed scale",
+			canvas:  image.Rect(0, 0, 3, 4),
+			opts:    []Option{YAxisCustomScaleFixed(20, 20)},
+			wantErr: true,
+		},
+		{
 			desc:   "series fails without name for the series",
 			canvas: image.Rect(0, 0, 3, 4),
 			writes: func(lc *LineChart) error {
@@ -1893,6 +1905,71 @@ func TestLineChartDraws(t *testing.T) {
 				t.Errorf("ValueCapacity => %v, want %v", gotCapacity, tc.wantCapacity)
 			}
 		})
+	}
+}
+
+func TestFixedYAxisLeavesGaps(t *testing.T) {
+	for _, outlier := range []float64{-30, 100} {
+		t.Run(fmt.Sprint(outlier), func(t *testing.T) {
+			lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(-20, 20),
+				ThresholdLine(25, cell.FgColor(cell.ColorRed)))
+			if err != nil {
+				t.Fatalf("New => %v", err)
+			}
+			values := []float64{20, 20, outlier, -20, -20}
+			if err := lc.Series("amplitude", values); err != nil {
+				t.Fatalf("Series => %v", err)
+			}
+			if values[2] != outlier {
+				t.Fatalf("Series changed the input value %v, want %v", values[2], outlier)
+			}
+
+			cvs := testcanvas.MustNew(image.Rect(0, 0, 11, 5))
+			if err := lc.Draw(cvs, &widgetapi.Meta{}); err != nil {
+				t.Fatalf("Draw => %v", err)
+			}
+			ft := faketerm.MustNew(cvs.Size())
+			testcanvas.MustApply(cvs, ft)
+			if got := countCellsWithFGColor(ft, cell.ColorRed); got != 0 {
+				t.Errorf("out-of-range guide drew %d red cells", got)
+			}
+
+			for _, point := range []struct {
+				pos   image.Point
+				value float64
+			}{{image.Pt(1, 0), 20}, {image.Pt(9, 4), -20}} {
+				got, ok := lc.ValueAt(cvs.Size(), point.pos)
+				if !ok || got.Y != point.value {
+					t.Errorf("ValueAt(%v) = %+v, %t, want Y = %v", point.pos, got, ok, point.value)
+				}
+			}
+			for y, c := range ft.BackBuffer()[5] {
+				if c.Rune != 0 && c.Rune != ' ' {
+					t.Errorf("gap contains %q at (5, %d)", c.Rune, y)
+				}
+				if sample, ok := lc.ValueAt(cvs.Size(), image.Pt(5, y)); ok {
+					t.Errorf("ValueAt reports %+v in the gap at (5, %d)", sample, y)
+				}
+			}
+		})
+	}
+}
+
+func TestFixedYAxisHoverWithLargeBounds(t *testing.T) {
+	lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(-math.MaxFloat64, math.MaxFloat64))
+	if err != nil {
+		t.Fatalf("New => %v", err)
+	}
+	if err := lc.Series("amplitude", []float64{-math.MaxFloat64, math.MaxFloat64}); err != nil {
+		t.Fatalf("Series => %v", err)
+	}
+	cvs := testcanvas.MustNew(image.Rect(0, 0, 11, 5))
+	if err := lc.Draw(cvs, &widgetapi.Meta{}); err != nil {
+		t.Fatalf("Draw => %v", err)
+	}
+	_, sample, ok := firstHoverableCell(lc, cvs.Size())
+	if !ok || math.IsInf(sample.Y, 0) || math.IsNaN(sample.Y) {
+		t.Errorf("hovered sample = %+v, %t, want a finite sample", sample, ok)
 	}
 }
 

@@ -32,18 +32,27 @@ Whenever taking action, the agent MUST:
 4. DO NOT create "per-task" branches. The user explicitly only wants one feature branch and one PR to review at a time.
 
 ### Git Safety and Failure Handling
-1. **No Force Pushing**: The agent is STRICTLY FORBIDDEN from ever using `--force` or `-f` flags when pushing to any remote branch (`git push --force`, `git push -f`).
+1. **No Force Pushing**: The agent is STRICTLY FORBIDDEN from ever force pushing to any remote branch (`--force`, `-f`, `--force-with-lease`, or a `+` refspec).
 2. **No Force Committing**: The agent is STRICTLY FORBIDDEN from bypassing git hooks using the `--no-verify` flag during commits (`git commit --no-verify`), unless explicitly instructed by the user.
 3. **Failure Handling**: If a `git commit` or `git push` command fails for any reason (e.g., pre-push hook fails, branch conflicts, test script failures), the agent MUST STOP and immediately ask the user how to proceed.
 4. **Resolution**: The agent should present the error output to the user and await explicit instructions rather than attempting to force the git operation through.
 
+### Commit Hygiene
+1. **Stage explicit paths** (`git add path/to/file`) or tracked changes only (`git add -u`). Never `git add .` or `git add -A`: they sweep in scratch files and unrelated changes.
+2. **Check what is staged** with `git diff --cached --name-only` before each commit; it must list every intended file and nothing else.
+
 ### Review via Pull Requests
 When the agent has completed the iteration on the feature branch:
-1. Stage and commit the changes (`git add . && git commit -m "..."`).
+1. Stage and commit the changes (see Commit Hygiene).
 2. Push the feature branch to the remote repository.
-3. Notify the user that the branch is ready for review.
-4. **CRITICAL: NEVER automatically merge the PR (`gh pr merge`) into `devel` or `master` unless the user explicitly gives you the command to do so.** You must stop and wait for their review feedback.
-5. **Post-Merge Cleanup**: When the user explicitly gives you permission to merge the PR, you MUST clean up both local and remote feature branches immediately after merging (e.g., `git push origin --delete branch-name` and `git branch -D branch-name`). Do not leave orphaned feature branches in the local or remote environments.
+3. Review the change with the `staff-review` skill and address its findings.
+4. Wait for CI on the pushed commit (see `010-verification`), then notify the user that the branch is ready for review.
+5. **CRITICAL: NEVER automatically merge the PR into `devel` or `master` unless the user explicitly gives you the command to do so, naming the PR.** You must stop and wait for their review feedback.
+6. **Merge only on green:** even with the user's command, merge only when every check on the PR's latest commit has passed. `master` requires `build (stable)`, `cla/google` and an approving review from the maintainer; the agent never approves a PR itself.
+7. **Post-Merge Cleanup**: When the user explicitly gives you permission to merge the PR, you MUST clean up both local and remote feature branches immediately after merging (e.g., `git push origin --delete branch-name` and `git branch -D branch-name`). Do not leave orphaned feature branches in the local or remote environments. Never delete `master`, `devel`, or a branch the agent didn't create.
+
+### Releases
+Releases merge `devel` into `master` through a release PR and are tagged on `master`. Follow the `release` skill. Creating a tag or a GitHub Release happens only on the user's explicit word.
 
 ### Processing Review Feedback
 If the user requests changes via GitHub PR comments:

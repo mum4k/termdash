@@ -23,7 +23,7 @@ import (
 	"github.com/mum4k/termdash/private/canvas/braille"
 )
 
-// YScaleMode determines whether the Y scale is anchored to the zero value.
+// YScaleMode determines how the Y scale uses the supplied bounds.
 type YScaleMode int
 
 // String implements fmt.Stringer()
@@ -38,6 +38,7 @@ func (ysm YScaleMode) String() string {
 var yScaleModeNames = map[YScaleMode]string{
 	YScaleModeAnchored: "YScaleModeAnchored",
 	YScaleModeAdaptive: "YScaleModeAdaptive",
+	YScaleModeFixed:    "YScaleModeFixed",
 }
 
 const (
@@ -50,6 +51,9 @@ const (
 	// I.e. it starts at min for all-positive series and at max for
 	// all-negative series.
 	YScaleModeAdaptive
+
+	// YScaleModeFixed uses the supplied bounds without rounding the pixel step.
+	YScaleModeFixed
 )
 
 // YScale is the scale of the Y axis.
@@ -66,6 +70,7 @@ type YScale struct {
 	GraphHeight int
 	// brailleHeight is the height of the braille canvas based on the GraphHeight.
 	brailleHeight int
+	fixed         bool
 
 	// valueFormatter is the value formatter used for the labels
 	// represented by the values on the scale.
@@ -80,8 +85,8 @@ func (ys *YScale) String() string {
 // NewYScale calculates the scale of the Y axis, given the boundary values and
 // the height of the graph. The nonZeroDecimals dictates rounding of the
 // calculated scale, see NewValue for details.
-// Max must be greater or equal to min. The graphHeight must be a positive
-// number.
+// Max must be greater or equal to min. Fixed mode requires distinct finite
+// bounds. The graphHeight must be a positive number.
 func NewYScale(min, max float64, graphHeight, nonZeroDecimals int, mode YScaleMode, valueFormatter func(float64) string) (*YScale, error) {
 	if max < min {
 		return nil, fmt.Errorf("max(%v) cannot be less than min(%v)", max, min)
@@ -112,17 +117,23 @@ func NewYScale(min, max float64, graphHeight, nonZeroDecimals int, mode YScaleMo
 		if max < 0 && min == max {
 			max = 0
 		}
+	case YScaleModeFixed:
+		// Both bounds are plot limits, even on an axis entirely above or below zero.
 	default:
 		return nil, fmt.Errorf("unsupported mode: %v(%d)", mode, mode)
 	}
 	diff := max - min
-	step := NewValue(diff/float64(usablePixels), nonZeroDecimals)
+	step := diff / float64(usablePixels)
+	if mode == YScaleModeFixed && math.IsInf(diff, 1) {
+		step = max/float64(usablePixels) - min/float64(usablePixels)
+	}
 	return &YScale{
 		Min:            yScaleNewValue(min, nonZeroDecimals, valueFormatter),
 		Max:            yScaleNewValue(max, nonZeroDecimals, valueFormatter),
-		Step:           step,
+		Step:           NewValue(step, nonZeroDecimals),
 		GraphHeight:    graphHeight,
 		brailleHeight:  brailleHeight,
+		fixed:          mode == YScaleModeFixed,
 		valueFormatter: valueFormatter,
 	}, nil
 }
@@ -134,6 +145,19 @@ func (ys *YScale) PixelToValue(y int) (float64, error) {
 	pos, err := yToPosition(y, ys.brailleHeight)
 	if err != nil {
 		return 0, err
+	}
+	if ys.fixed {
+		min, max := ys.Min.Value, ys.Max.Value
+		last := ys.brailleHeight - 1
+		if pos == last {
+			return max, nil
+		}
+		fraction := float64(pos) / float64(last)
+		span := max - min
+		if math.IsInf(span, 1) {
+			return (1-fraction)*min + fraction*max, nil
+		}
+		return math.FMA(fraction, span, min), nil
 	}
 
 	switch {
@@ -160,6 +184,19 @@ func (ys *YScale) PixelToValue(y int) (float64, error) {
 // The value must be within the bounds provided to NewYScale. Y coordinates
 // grow down.
 func (ys *YScale) ValueToPixel(v float64) (int, error) {
+	if ys.fixed {
+		min, max := ys.Min.Value, ys.Max.Value
+		if !(min <= v && v <= max) {
+			return 0, fmt.Errorf("value %v is outside the fixed Y scale [%v, %v]", v, min, max)
+		}
+		if math.IsInf(max-min, 1) {
+			// Halving keeps both differences finite for extreme opposite bounds.
+			v, min, max = v/2, min/2, max/2
+		}
+		fraction := (v - min) / (max - min)
+		pos := int(math.Round(fraction * float64(ys.brailleHeight-1)))
+		return positionToY(pos, ys.brailleHeight)
+	}
 	if ys.Step.Rounded == 0 {
 		return 0, nil
 	}

@@ -3,5 +3,3 @@
 
 # Exclude IDE files.
 .idea/
-# Scratch files for agents and contributors (see .agents/rules/011-scratch.md).
-tmpo/

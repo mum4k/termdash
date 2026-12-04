@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Updated the AI agent rules: Claude Code now loads them through `CLAUDE.md`, new rules for verification and scratch files replace the compile-check rule, and new skills cover reviews, releases and bug fixes.
-
 ## [0.22.0] - 09-Jun-2026
 
 ### Changed

@@ -9,7 +9,7 @@ A review is **strictly read-only**: no edits, commits, pushes, comments, approva
 
 ## 1. Pick the mode and gather the change
 
-- **Mode A, own branch:** the diff of the branch against its base (`git diff origin/devel...HEAD`, or `origin/master` for a release or a fix to `master`).
+- **Mode A, own branch:** the diff of the branch against its base (`git diff origin/devel...HEAD`, or `origin/master...HEAD` for a release or a fix to `master`).
 - **Mode B, someone else's PR:** fetch the PR's metadata, files, and diff (`gh api repos/mum4k/termdash/pulls/<n>` and `.../files`). Note the base branch, the author, the CI and `cla/google` state, and any linked issue.
 - **Mode C, a plan:** the plan text, plus the code it touches.
 

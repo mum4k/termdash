@@ -7,7 +7,7 @@ description: Fix a termdash bug from evidence rather than guesses - reproduce it
 
 ## 1. Reproduce
 
-Turn the report into something that runs: a unit test, or a short program under `tmpo/` (rule `011`). Drawing bugs are usually easiest to reproduce in a test with `private/faketerm` and `private/canvas/testcanvas`, comparing the drawn cells against the expected ones. If it can't be reproduced, say so and say what was tried; don't fix a guess.
+Turn the report into something that runs: a unit test, or a short program in a directory outside the repository (rule `011`). Drawing bugs are usually easiest to reproduce in a test with `private/faketerm` and `private/canvas/testcanvas`, comparing the drawn cells against the expected ones. If it can't be reproduced, say so and say what was tried; don't fix a guess.
 
 ## 2. Find the cause
 

@@ -17,7 +17,11 @@ The agent is explicitly forbidden from committing work directly to the `master` 
 
 **Termdash uses the [nvie branching model](https://nvie.com/posts/a-successful-git-branching-model/).** All development happens on the `devel` branch. Feature branches must be based off `devel` and PRs must target `devel`. The `master` branch is reserved for releases, major bug fixes, and documentation updates.
 
-Whenever a new feature, iteration, or rule modification is requested by the user, the agent must:
+**Exceptions to the branch and PR rules below:**
+- **Releases** use the branches and PRs the `release` skill names (`release/vX.Y.Z` into `master`, then `master` back into `devel`).
+- **Fixes and doc updates for `master`** (only when the user asks for one) branch from `master`, open a PR into `master`, and once merged, `master` is merged back into `devel` through a PR.
+
+For feature work: whenever a new feature, iteration, or rule modification is requested by the user, the agent must:
 1. Check if there is already an active feature branch we are iterating on for the current session or logical feature. If so, **you MUST checkout, reuse it, and push to it.** Do NOT create a new branch/PR for every single follow-up prompt or UI tweak.
 2. If there truly isn't an active feature branch, create and checkout a new feature branch using `git checkout -b feature/[short-description] devel`. **NEVER create multiple feature branches for a single logical set of updates or consecutive user requests. Consolidate them into one branch.**
 3. Create a GitHub Pull Request (PR) for the branch targeting `devel` if it doesn't already exist.
@@ -48,11 +52,11 @@ When the agent has completed the iteration on the feature branch:
 3. Review the change with the `staff-review` skill and address its findings.
 4. Wait for CI on the pushed commit (see `010-verification`), then notify the user that the branch is ready for review.
 5. **CRITICAL: NEVER automatically merge the PR into `devel` or `master` unless the user explicitly gives you the command to do so, naming the PR.** You must stop and wait for their review feedback.
-6. **Merge only on green:** even with the user's command, merge only when every check on the PR's latest commit has passed. `master` requires `build (stable)`, `cla/google` and an approving review from the maintainer; the agent never approves a PR itself.
+6. **Merge only on green:** even with the user's command, merge only when every check on the PR's latest commit has passed. `master` requires `build (stable)`, `cla/google` and an approving review. The agent never approves a PR itself; a PR opened from the maintainer's own account can't be approved by them on GitHub, so the user's explicit merge command stands in for the review.
 7. **Post-Merge Cleanup**: When the user explicitly gives you permission to merge the PR, you MUST clean up both local and remote feature branches immediately after merging (e.g., `git push origin --delete branch-name` and `git branch -D branch-name`). Do not leave orphaned feature branches in the local or remote environments. Never delete `master`, `devel`, or a branch the agent didn't create.
 
 ### Releases
-Releases merge `devel` into `master` through a release PR and are tagged on `master`. Follow the `release` skill. Creating a tag or a GitHub Release happens only on the user's explicit word.
+A release branch cut from `devel` merges into `master` through a release PR, and the merge commit is tagged. Follow the `release` skill. Creating a tag or a GitHub Release happens only on the user's explicit word.
 
 ### Processing Review Feedback
 If the user requests changes via GitHub PR comments:

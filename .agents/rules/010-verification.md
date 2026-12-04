@@ -18,6 +18,8 @@ test -z "$(gofmt -l -s .)"
 go test -race ./...
 ```
 
+**Code from someone else's PR** (an outside contributor or a bot) is never built or tested locally until the `staff-review` skill's "Safe to run?" check has passed.
+
 If a tool is missing, install it if possible; otherwise say plainly that the check was left to CI. Never guess from old output.
 
 ## Pass or fail is the exit code

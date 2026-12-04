@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.1] - 04-Dec-2026
+
+### Changed
+
+- Bumped `github.com/mattn/go-runewidth` to `v0.0.30`.
+- Bumped `github.com/nsf/termbox-go` to `v1.1.2`.
+- Bumped GitHub Actions `actions/checkout` and `actions/setup-go` to `v7`.
+
+### Removed
+
+- A demo binary (`termdashdemo/termdashdemo`) accidentally committed in `v0.22.0`; demo binaries are now ignored by git.
+
 ## [0.22.0] - 09-Jun-2026
 
 ### Changed
@@ -569,7 +581,8 @@ identifiers shouldn't be used externally.
 - The Gauge widget.
 - The Text widget.
 
-[unreleased]: https://github.com/mum4k/termdash/compare/v0.22.0...devel
+[unreleased]: https://github.com/mum4k/termdash/compare/v0.22.1...devel
+[0.22.1]: https://github.com/mum4k/termdash/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/mum4k/termdash/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/mum4k/termdash/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/mum4k/termdash/compare/v0.19.0...v0.20.0

@@ -16,11 +16,10 @@ package faketerm
 
 import (
 	"image"
-	"strings"
 	"testing"
 )
 
-func TestOutputOmitsPartialWideRuneCells(t *testing.T) {
+func TestStringOmitsPartialWideRuneCells(t *testing.T) {
 	got := MustNew(image.Point{3, 1})
 	if err := got.SetCell(image.Point{0, 0}, '世'); err != nil {
 		t.Fatalf("SetCell => %v", err)
@@ -36,13 +35,5 @@ func TestOutputOmitsPartialWideRuneCells(t *testing.T) {
 
 	if want, gotString := "世 \n", got.String(); gotString != want {
 		t.Errorf("String => %q, want %q", gotString, want)
-	}
-
-	want := MustNew(image.Point{3, 1})
-	if err := want.SetCell(image.Point{0, 0}, 'a'); err != nil {
-		t.Fatalf("SetCell => %v", err)
-	}
-	if diff := Diff(want, got); strings.ContainsRune(diff, 0) {
-		t.Errorf("Diff output contains a NUL for a partial cell:\n%s", diff)
 	}
 }

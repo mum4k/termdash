@@ -27,6 +27,8 @@ func TestDiff(t *testing.T) {
 		term1    *Terminal
 		term2    *Terminal
 		wantDiff bool
+		// wantOut, when set, is the exact expected Diff output.
+		wantOut string
 	}{
 		{
 			desc: "no diff on equal terminals",
@@ -70,11 +72,93 @@ func TestDiff(t *testing.T) {
 			}(),
 			wantDiff: true,
 		},
+		{
+			desc: "keeps the grid aligned when a wide rune differs",
+			term1: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, 'a')
+				return t
+			}(),
+			term2: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, '世')
+				return t
+			}(),
+			wantDiff: true,
+			wantOut: "found differences between the two fake terminals.\n" +
+				"   got:\n" +
+				"世 \n" +
+				"  want:\n" +
+				"a  \n" +
+				"  diff (unexpected cells highlighted with rune '࿃')\n" +
+				"  note - this excludes cell options:\n" +
+				"࿃  \n" +
+				"  Found differences in some of the cell runes:\n" +
+				"  cell(0, 0) => got '世' (rune 19990), want 'a' (rune 97)\n",
+		},
+		{
+			desc: "skips a partial cell when its unchanged wide rune is printed",
+			term1: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, '世')
+				t.SetCell(image.Point{2, 0}, 'a')
+				return t
+			}(),
+			term2: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, '世')
+				t.SetCell(image.Point{2, 0}, 'b')
+				return t
+			}(),
+			wantDiff: true,
+			wantOut: "found differences between the two fake terminals.\n" +
+				"   got:\n" +
+				"世b\n" +
+				"  want:\n" +
+				"世a\n" +
+				"  diff (unexpected cells highlighted with rune '࿃')\n" +
+				"  note - this excludes cell options:\n" +
+				"世࿃\n" +
+				"  Found differences in some of the cell runes:\n" +
+				"  cell(2, 0) => got 'b' (rune 98), want 'a' (rune 97)\n",
+		},
+		{
+			desc: "marks a differing partial cell when its wide rune was replaced",
+			term1: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, 'a')
+				t.SetCell(image.Point{1, 0}, 'x')
+				return t
+			}(),
+			term2: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, '世')
+				return t
+			}(),
+			wantDiff: true,
+			wantOut: "found differences between the two fake terminals.\n" +
+				"   got:\n" +
+				"世 \n" +
+				"  want:\n" +
+				"ax \n" +
+				"  diff (unexpected cells highlighted with rune '࿃')\n" +
+				"  note - this excludes cell options:\n" +
+				"࿃࿃ \n" +
+				"  Found differences in some of the cell runes:\n" +
+				"  cell(0, 0) => got '世' (rune 19990), want 'a' (rune 97)\n" +
+				"  cell(1, 0) => got '\x00' (rune 0), want 'x' (rune 120)\n",
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.desc, func(t *testing.T) {
 			gotDiff := Diff(tc.term1, tc.term2)
+			if tc.wantOut != "" {
+				if gotDiff != tc.wantOut {
+					t.Errorf("Diff output mismatch (-want +got):\n got: %q\nwant: %q", gotDiff, tc.wantOut)
+				}
+				return
+			}
 			if (gotDiff != "") != tc.wantDiff {
 				t.Errorf("Diff -> unexpected diff while wantDiff:%v, the diff:\n%s", tc.wantDiff, gotDiff)
 			}

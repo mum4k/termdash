@@ -72,7 +72,10 @@ func Diff(want, got *Terminal) string {
 			} else if r == 0 && !partial {
 				r = ' '
 			}
-			b.WriteRune(r)
+			if !partial {
+				// The preceding wide rune already occupies this output column.
+				b.WriteRune(r)
+			}
 
 			if !reflect.DeepEqual(gotCell.Opts, wantCell.Opts) {
 				optDiffs = append(optDiffs, &optDiff{

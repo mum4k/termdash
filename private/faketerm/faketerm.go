@@ -127,7 +127,11 @@ func (t *Terminal) String() string {
 			if err != nil {
 				panic(fmt.Errorf("unable to determine if point %v is a partial rune: %v", p, err))
 			}
-			if r == 0 && !partial {
+			if partial {
+				// The preceding wide rune already occupies this output column.
+				continue
+			}
+			if r == 0 {
 				r = ' '
 			}
 			b.WriteRune(r)

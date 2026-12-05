@@ -15,5 +15,5 @@ Procedures live in `.agents/skills/<name>/SKILL.md` (linked into `.claude/skills
 | Skill | Use it to |
 |---|---|
 | `staff-review` | Review a change before calling a PR ready, someone else's PR (outside contributions, Dependabot), or a plan. Read-only. |
-| `release` | Cut a release: bring `devel` up to date, choose the version, update `CHANGELOG.md`, open the release PR into `master`, tag, and publish the GitHub Release. |
+| `release` | Cut a release: bring `devel` up to date, choose the version, update `CHANGELOG.md`, and open the release PR into `master`; merging it tags and publishes the release automatically. |
 | `bug-fix` | Fix a bug from evidence: reproduce it, write a failing regression test, make the smallest fix, show the test passing. |

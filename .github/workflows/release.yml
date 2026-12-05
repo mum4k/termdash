@@ -1,0 +1,76 @@
+# Tags and publishes a release when a release lands on master.
+#
+# On every push to master, it reads the newest version section in CHANGELOG.md
+# (e.g. "## [0.22.1] - 04-Dec-2026"). If the tag vX.Y.Z doesn't exist yet, it
+# creates an annotated tag on the master commit that added that section (the
+# release PR's merge commit) and publishes a GitHub Release with the section as
+# its notes. If the tag exists, it does nothing, so it is safe to re-run.
+#
+# The release process is in .agents/skills/release/SKILL.md.
+
+name: Release
+
+on:
+  push:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: master
+        fetch-depth: 0
+
+    - name: Tag and publish the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+
+        version=$(awk -F'[][]' '/^## \[[0-9]+\.[0-9]+\.[0-9]+\]/ {print $2; exit}' CHANGELOG.md)
+        if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          echo "::error::No version section like '## [X.Y.Z]' found in CHANGELOG.md."
+          exit 1
+        fi
+        tag="v$version"
+
+        if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+          echo "Tag $tag already exists: nothing to release."
+          exit 0
+        fi
+
+        # The first master commit that added the version heading is the release merge commit.
+        sha=$(git log --first-parent --format=%H -S"## [$version]" -- CHANGELOG.md | tail -n 1)
+        if [ -z "$sha" ] || ! git merge-base --is-ancestor "$sha" HEAD; then
+          echo "::error::Couldn't find the master commit that added '## [$version]' to CHANGELOG.md."
+          exit 1
+        fi
+
+        notes="$RUNNER_TEMP/notes.md"
+        awk -v h="## [$version]" 'index($0, h) == 1 {f = 1; next} f && /^## \[/ {exit} f' CHANGELOG.md | sed '/./,$!d' > "$notes"
+        if [ ! -s "$notes" ]; then
+          echo "::error::The '## [$version]' section in CHANGELOG.md is empty."
+          exit 1
+        fi
+
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git tag -a "$tag" "$sha" -m "Release $tag"
+        git push origin "refs/tags/$tag"
+
+        gh release create "$tag" --title "$tag" --notes-file "$notes" --verify-tag
+        echo "Released $tag at $sha."

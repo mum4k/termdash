@@ -1,11 +1,11 @@
 ---
 name: release
-description: Cut a new termdash release - check devel holds everything wanted, choose the version, move the CHANGELOG entries into a version section on a release branch, open the release PR into master, and after the maintainer's word merge it, tag the merge commit, publish the GitHub Release and merge master back into devel. Triggers - "release", "cut a release", "new version", "tag vX.Y.Z".
+description: Cut a new termdash release - check devel holds everything wanted, choose the version, move the CHANGELOG entries into a version section on a release branch, open the release PR into master, merge it on the maintainer's word (the Release workflow then tags it and publishes the GitHub Release automatically), and merge master back into devel. Triggers - "release", "cut a release", "new version", "tag vX.Y.Z".
 ---
 
 # Release
 
-Termdash follows the nvie branching model: development lands on `devel`; a release branch cut from `devel` merges into `master`, and the merge commit is tagged. Merges, tags, and GitHub Releases are public and happen only on the maintainer's explicit word, at each step.
+Termdash follows the nvie branching model: development lands on `devel`; a release branch cut from `devel` merges into `master`, and the merge commit is tagged. Merges are public and happen only on the maintainer's explicit word; merging the release PR into `master` also tags and publishes the release automatically (step 4).
 
 ## 1. Check the state
 
@@ -31,11 +31,13 @@ Say which and why, and get the maintainer's OK on the number.
 3. Commit as `Release vX.Y.Z`, push, and open the PR from `release/vX.Y.Z` into `master`, titled `Release vX.Y.Z`, with the CHANGELOG section as its body.
 4. `master` requires `build (stable)` and `cla/google`, and an approving review. A PR opened from the maintainer's own account can't be approved by them (GitHub doesn't allow approving your own PR), so the maintainer's explicit merge word stands in for the review; never approve a PR as the agent. Merge only on that word and only when every check on the PR's latest commit is green, pinned to that commit's SHA. Use a merge commit, not squash, so `devel`'s history stays intact.
 
-## 4. Tag and publish (only on the maintainer's word)
+## 4. Tag and publish (automatic)
 
-1. Get the release PR's merge commit SHA from the merged PR (`merge_commit_sha`), not from a possibly stale local `master`.
-2. Create an annotated tag on that SHA, as earlier releases are: `git tag -a vX.Y.Z <sha> -m "Release vX.Y.Z"`, and push only that tag (`git push origin vX.Y.Z`).
-3. Create the GitHub Release for the tag, titled `vX.Y.Z`, with the CHANGELOG section as its notes.
+Merging the release PR publishes the release, so the maintainer's merge word covers the tag and the GitHub Release. The `Release` workflow (`.github/workflows/release.yml`) runs on every push to `master`: it reads the newest `## [X.Y.Z]` section of `CHANGELOG.md`, and if `vX.Y.Z` isn't tagged yet, it creates an annotated tag on the `master` commit that added that section (the release PR's merge commit) and publishes the GitHub Release with the section as its notes.
+
+1. Wait for the `Release` workflow run on the merge commit and check it succeeded.
+2. Check the tag points at the release PR's `merge_commit_sha` and the GitHub Release shows the right notes.
+3. If the run failed, read its log, fix the cause (usually the CHANGELOG heading or an empty section) through a PR, and re-run it: it is safe to re-run, and does nothing once the tag exists.
 
 ## 5. Merge back
 

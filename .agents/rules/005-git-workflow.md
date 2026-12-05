@@ -56,7 +56,7 @@ When the agent has completed the iteration on the feature branch:
 7. **Post-Merge Cleanup**: When the user explicitly gives you permission to merge the PR, you MUST clean up both local and remote feature branches immediately after merging (e.g., `git push origin --delete branch-name` and `git branch -D branch-name`). Do not leave orphaned feature branches in the local or remote environments. Never delete `master`, `devel`, or a branch the agent didn't create.
 
 ### Releases
-A release branch cut from `devel` merges into `master` through a release PR, and the merge commit is tagged. Follow the `release` skill. Creating a tag or a GitHub Release happens only on the user's explicit word.
+A release branch cut from `devel` merges into `master` through a release PR. Follow the `release` skill. Merging the release PR needs the user's explicit word, and that merge also tags and publishes the release: the `Release` workflow creates the tag and the GitHub Release from `CHANGELOG.md` automatically.
 
 ### Processing Review Feedback
 If the user requests changes via GitHub PR comments:

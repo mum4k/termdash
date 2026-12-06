@@ -114,7 +114,8 @@ func (t *Terminal) BackBuffer() buffer.Buffer {
 }
 
 // String prints out the buffer into a string.
-// This includes the cell runes only, cell options are ignored.
+// This includes the cell runes only, cell options are ignored. The second
+// cell of a wide rune is omitted because the rune already occupies both columns.
 // Implements fmt.Stringer.
 func (t *Terminal) String() string {
 	size := t.Size()
@@ -127,7 +128,11 @@ func (t *Terminal) String() string {
 			if err != nil {
 				panic(fmt.Errorf("unable to determine if point %v is a partial rune: %v", p, err))
 			}
-			if r == 0 && !partial {
+			if partial {
+				// The preceding wide rune already occupies this output column.
+				continue
+			}
+			if r == 0 {
 				r = ' '
 			}
 			b.WriteRune(r)

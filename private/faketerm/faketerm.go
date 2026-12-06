@@ -114,7 +114,8 @@ func (t *Terminal) BackBuffer() buffer.Buffer {
 }
 
 // String prints out the buffer into a string.
-// This includes the cell runes only, cell options are ignored.
+// This includes the cell runes only, cell options are ignored. The second
+// cell of a wide rune is omitted because the rune already occupies both columns.
 // Implements fmt.Stringer.
 func (t *Terminal) String() string {
 	size := t.Size()

@@ -56,6 +56,7 @@ func Diff(want, got *Terminal) string {
 	var optDiffs []*optDiff
 	cellsDiffer := false
 	for row := 0; row < size.Y; row++ {
+		var rowOutput []rune
 		previousRuneUnchanged := false
 		for col := 0; col < size.X; col++ {
 			p := image.Point{col, row}
@@ -67,20 +68,28 @@ func Diff(want, got *Terminal) string {
 			gotCell := got.BackBuffer()[col][row]
 			wantCell := want.BackBuffer()[col][row]
 			runesUnchanged := gotCell.Rune == wantCell.Rune
-			// An unchanged wide rune before this cell already occupies its
-			// output column. If the wide rune was replaced by the single-cell
-			// difference marker, this cell must still be written to keep the
-			// row aligned with the terminal grid.
-			skipPartial := partial && previousRuneUnchanged
 			r := gotCell.Rune
 			if !runesUnchanged {
 				r = '࿃'
 				cellsDiffer = true
-			} else if r == 0 && !skipPartial {
-				r = ' '
+			}
+
+			// An unchanged wide rune before this cell already occupies its
+			// output column. If its hidden cell differs, replace the wide rune
+			// with a marker too so both columns of the difference are visible.
+			skipPartial := partial && previousRuneUnchanged && runesUnchanged
+			if partial && previousRuneUnchanged && !runesUnchanged {
+				rowOutput[len(rowOutput)-1] = '࿃'
 			}
 			if !skipPartial {
-				b.WriteRune(r)
+				if partial && runesUnchanged {
+					// The wide rune before this cell was replaced by a
+					// single-cell marker, so this column still needs a value.
+					r = ' '
+				} else if runesUnchanged && r == 0 {
+					r = ' '
+				}
+				rowOutput = append(rowOutput, r)
 			}
 			previousRuneUnchanged = runesUnchanged && !partial
 
@@ -92,6 +101,7 @@ func Diff(want, got *Terminal) string {
 				})
 			}
 		}
+		b.WriteString(string(rowOutput))
 		b.WriteRune('\n')
 	}
 

@@ -148,6 +148,31 @@ func TestDiff(t *testing.T) {
 				"  cell(0, 0) => got '世' (rune 19990), want 'a' (rune 97)\n" +
 				"  cell(1, 0) => got '\x00' (rune 0), want 'x' (rune 120)\n",
 		},
+		{
+			desc: "marks both cells when a hidden partial cell differs",
+			term1: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{0, 0}, '世')
+				return t
+			}(),
+			term2: func() *Terminal {
+				t := MustNew(image.Point{3, 1})
+				t.SetCell(image.Point{1, 0}, 'x')
+				t.SetCell(image.Point{0, 0}, '世')
+				return t
+			}(),
+			wantDiff: true,
+			wantOut: "found differences between the two fake terminals.\n" +
+				"   got:\n" +
+				"世 \n" +
+				"  want:\n" +
+				"世 \n" +
+				"  diff (unexpected cells highlighted with rune '࿃')\n" +
+				"  note - this excludes cell options:\n" +
+				"࿃࿃ \n" +
+				"  Found differences in some of the cell runes:\n" +
+				"  cell(1, 0) => got 'x' (rune 120), want '\x00' (rune 0)\n",
+		},
 	}
 
 	for _, tc := range tests {
@@ -157,7 +182,6 @@ func TestDiff(t *testing.T) {
 				if gotDiff != tc.wantOut {
 					t.Errorf("Diff output mismatch (-want +got):\n got: %q\nwant: %q", gotDiff, tc.wantOut)
 				}
-				return
 			}
 			if (gotDiff != "") != tc.wantDiff {
 				t.Errorf("Diff -> unexpected diff while wantDiff:%v, the diff:\n%s", tc.wantDiff, gotDiff)

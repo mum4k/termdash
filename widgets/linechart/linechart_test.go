@@ -1992,6 +1992,32 @@ func TestFixedYAxisLeavesGaps(t *testing.T) {
 	}
 }
 
+func TestFixedYAxisHoverAtLowerBound(t *testing.T) {
+	for _, tc := range []struct {
+		min, max float64
+	}{
+		{1, 1e20},
+		{0.1, 100},
+	} {
+		t.Run(fmt.Sprintf("%g to %g", tc.max, tc.min), func(t *testing.T) {
+			lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(tc.min, tc.max))
+			if err != nil {
+				t.Fatalf("New => %v", err)
+			}
+			if err := lc.Series("amplitude", []float64{tc.max, tc.min}); err != nil {
+				t.Fatalf("Series => %v", err)
+			}
+			cvs := testcanvas.MustNew(image.Rect(0, 0, 3, 10))
+			if err := lc.Draw(cvs, &widgetapi.Meta{}); err != nil {
+				t.Fatalf("Draw => %v", err)
+			}
+			if got, ok := lc.ValueAt(cvs.Size(), image.Pt(2, 9)); !ok || got.Y != tc.min {
+				t.Errorf("ValueAt => %+v, %t, want Y = %g", got, ok, tc.min)
+			}
+		})
+	}
+}
+
 func TestFixedYAxisHoverWithLargeBounds(t *testing.T) {
 	lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(-math.MaxFloat64, math.MaxFloat64))
 	if err != nil {

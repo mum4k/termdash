@@ -769,8 +769,14 @@ func (lc *LineChart) hoverSample(graphAr image.Rectangle, xd *axes.XDetails, seg
 			}
 			span := segment.end.value - segment.start.value
 			yValue := segment.start.value + span*t
-			if lc.opts.yAxisMode == axes.YScaleModeFixed && math.IsInf(span, 0) {
-				yValue = (1-t)*segment.start.value + t*segment.end.value
+			if lc.opts.yAxisMode == axes.YScaleModeFixed {
+				switch {
+				case t == 1:
+					// Subtracting a large start value can lose the endpoint.
+					yValue = segment.end.value
+				case math.IsInf(span, 0):
+					yValue = (1-t)*segment.start.value + t*segment.end.value
+				}
 			}
 			distance := math.Hypot(float64(hoverPixelX)-centerX, pixelY-centerY)
 			if !bestFound || distance < bestDistance {

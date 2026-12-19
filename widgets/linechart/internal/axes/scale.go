@@ -52,7 +52,7 @@ const (
 	// all-negative series.
 	YScaleModeAdaptive
 
-	// YScaleModeFixed uses the supplied bounds without rounding the pixel step.
+	// YScaleModeFixed maps pixels directly to the bounds without using the rounded Step.
 	YScaleModeFixed
 )
 
@@ -70,7 +70,8 @@ type YScale struct {
 	GraphHeight int
 	// brailleHeight is the height of the braille canvas based on the GraphHeight.
 	brailleHeight int
-	fixed         bool
+	// fixed selects interpolation between the exact bounds.
+	fixed bool
 
 	// valueFormatter is the value formatter used for the labels
 	// represented by the values on the scale.
@@ -221,6 +222,10 @@ func (ys *YScale) CellLabel(y int) (*Value, error) {
 		return nil, err
 	}
 
+	// The top cell spans several pixels. Label its upper edge in fixed mode.
+	if ys.fixed && y == 0 {
+		return ys.Max, nil
+	}
 	pixelY, err := positionToY(pos*braille.RowMult, ys.brailleHeight)
 	if err != nil {
 		return nil, err

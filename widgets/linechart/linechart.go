@@ -13,6 +13,7 @@
 // limitations under the License.
 
 // Package linechart contains a widget that displays line charts.
+// YAxisCustomScaleFixed keeps the vertical scale fixed as samples change.
 package linechart
 
 import (
@@ -222,6 +223,7 @@ func (lc *LineChart) ValueCapacity() int {
 // The provided position must be relative to the widget canvas, not the
 // terminal. A sample is only returned when the rendered line occupies the
 // hovered cell, which keeps hover readouts from appearing in empty graph space.
+// With YAxisCustomScaleFixed, ValueAt returns no sample in an out-of-range gap.
 func (lc *LineChart) ValueAt(size, pos image.Point) (Sample, bool) {
 	lc.mu.Lock()
 	defer lc.mu.Unlock()
@@ -251,6 +253,7 @@ func (lc *LineChart) ValueAt(size, pos image.Point) (Sample, bool) {
 // provided label.
 // The values that should not be displayed on the line chart should be represented
 // as math.NaN values on the values slice.
+// With YAxisCustomScaleFixed, values outside the bounds are treated as missing.
 // Subsequent calls with the same label replace any previously provided values.
 func (lc *LineChart) Series(label string, values []float64, opts ...SeriesOption) error {
 	if label == "" {

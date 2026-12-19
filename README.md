@@ -174,7 +174,8 @@ go run widgets/barchart/barchartdemo/barchartdemo.go
 
 Displays series of values on a line chart, supports zoom triggered by mouse
 events. Use `linechart.YAxisCustomScaleFixed(min, max)` to keep the vertical
-scale fixed as new samples arrive. Samples beyond the bounds leave gaps.
+scale fixed as new samples arrive. Both bounds are inclusive. Samples outside
+them leave gaps.
 Run the [linechartdemo](widgets/linechart/linechartdemo/linechartdemo.go).
 
 ```go

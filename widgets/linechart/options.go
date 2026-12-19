@@ -132,9 +132,12 @@ func YLabelCellOpts(co ...cell.Option) Option {
 // axis will be adapted to the minimum value for all-positive series or the
 // maximum value for all-negative series. The Y axis still starts at the zero
 // value if the series contain both positive and negative values.
+// YAxisAdaptive has no effect when YAxisCustomScaleFixed is set.
 func YAxisAdaptive() Option {
 	return option(func(opts *options) {
-		opts.yAxisMode = axes.YScaleModeAdaptive
+		if opts.yAxisMode != axes.YScaleModeFixed {
+			opts.yAxisMode = axes.YScaleModeAdaptive
+		}
 	})
 }
 
@@ -182,9 +185,9 @@ func YAxisCustomScale(min, max float64) Option {
 	})
 }
 
-// YAxisCustomScaleFixed fixes the Y axis to the given bounds. Samples outside
-// the bounds leave gaps in the line, like missing samples. Guides outside the
-// bounds are hidden. Both bounds must be finite, and min must be less than max.
+// YAxisCustomScaleFixed fixes the Y axis to the inclusive range [min, max].
+// Samples outside this range leave gaps in the line, and a ThresholdLine
+// outside it is hidden. Both bounds must be finite and min must be less than max.
 func YAxisCustomScaleFixed(min, max float64) Option {
 	return option(func(opts *options) {
 		opts.yAxisCustomScale = &customScale{min: min, max: max}
@@ -221,7 +224,8 @@ func BrailleOnly() Option {
 }
 
 // ThresholdLine draws a horizontal guide across the plotted area at the
-// provided Y value.
+// provided Y value. With YAxisCustomScaleFixed, the line is visible only
+// within the inclusive bounds.
 //
 // This is useful for alarm and watermark displays where callers want a stable
 // visual threshold without managing a second synthetic series.

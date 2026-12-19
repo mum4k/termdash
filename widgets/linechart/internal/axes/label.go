@@ -79,6 +79,10 @@ func yLabels(scale *YScale, labelWidth int) ([]*Label, error) {
 	const labelSpacing = 4
 	seen := map[string]bool{}
 	for y := scale.GraphHeight - 1; y >= 0; y -= labelSpacing {
+		// Reserve the top row for the fixed upper bound.
+		if scale.fixed && y < labelSpacing && len(labels) > 0 {
+			break
+		}
 		label, err := rowLabel(scale, y, labelWidth)
 		if err != nil {
 			return nil, err
@@ -89,9 +93,9 @@ func yLabels(scale *YScale, labelWidth int) ([]*Label, error) {
 		}
 	}
 
-	// If we have data, place at least two labels, first and last.
+	// Always show the fixed upper bound. Other scales need at least two labels when there is data.
 	haveData := scale.Min.Rounded != 0 || scale.Max.Rounded != 0
-	if len(labels) < 2 && haveData {
+	if scale.fixed || (len(labels) < 2 && haveData) {
 		const maxRow = 0
 		label, err := rowLabel(scale, maxRow, labelWidth)
 		if err != nil {

@@ -289,6 +289,43 @@ func TestLineChartDraws(t *testing.T) {
 			},
 		},
 		{
+			desc: "fixed positive bounds and a threshold with downsampling",
+			opts: []Option{
+				YAxisCustomScaleFixed(10, 20),
+				ThresholdLine(15, cell.FgColor(cell.ColorRed)),
+				DownsampleLTTB(),
+			},
+			canvas: image.Rect(0, 0, 11, 10),
+			writes: func(lc *LineChart) error {
+				// More samples than the 16 available Braille columns.
+				values := make([]float64, 20)
+				for i := range values {
+					values[i] = 20
+				}
+				return lc.Series("first", values)
+			},
+			wantCapacity: 16,
+			want: func(size image.Point) *faketerm.Terminal {
+				ft := faketerm.MustNew(size)
+				c := testcanvas.MustNew(ft.Area())
+				testdraw.MustHVLines(c, []draw.HVLine{
+					{Start: image.Pt(2, 0), End: image.Pt(2, 8)},
+					{Start: image.Pt(2, 8), End: image.Pt(10, 8)},
+				})
+				testdraw.MustText(c, "10", image.Pt(0, 7))
+				testdraw.MustText(c, "20", image.Pt(0, 0))
+				testdraw.MustText(c, "0", image.Pt(3, 9))
+				testdraw.MustText(c, "10", image.Pt(7, 9))
+
+				bc := testbraille.MustNew(image.Rect(3, 0, 11, 8))
+				testdraw.MustBrailleLine(bc, image.Pt(0, 0), image.Pt(15, 0))
+				testdraw.MustBrailleLine(bc, image.Pt(0, 15), image.Pt(15, 15), draw.BrailleLineCellOpts(cell.FgColor(cell.ColorRed)))
+				testbraille.MustCopyTo(bc, c)
+				testcanvas.MustApply(c, ft)
+				return ft
+			},
+		},
+		{
 			desc: "custom Y scale, zero based positive, values fit",
 			opts: []Option{
 				YAxisCustomScale(0, 200),
@@ -1911,7 +1948,7 @@ func TestLineChartDraws(t *testing.T) {
 func TestFixedYAxisLeavesGaps(t *testing.T) {
 	for _, outlier := range []float64{-30, 100} {
 		t.Run(fmt.Sprint(outlier), func(t *testing.T) {
-			lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(-20, 20),
+			lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(-20, 20), YAxisAdaptive(),
 				ThresholdLine(25, cell.FgColor(cell.ColorRed)))
 			if err != nil {
 				t.Fatalf("New => %v", err)

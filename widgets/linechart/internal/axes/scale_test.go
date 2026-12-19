@@ -214,6 +214,10 @@ func TestYScale(t *testing.T) {
 			pixelToValueTests: []pixelToValueTest{
 				{9, math.Nextafter(math.MaxFloat64, 0), false},
 			},
+			valueToPixelTests: []valueToPixelTest{
+				{math.Nextafter(math.MaxFloat64, 0), 11, false},
+				{math.MaxFloat64, 0, false},
+			},
 		},
 		{
 			desc:            "min and max are non-zero positive and equal, scale is anchored",

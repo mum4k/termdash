@@ -1,5 +1,6 @@
 ---
 trigger: always_on
+alwaysApply: true
 description: Best practices for writing table-driven tests in Go
 globs: *
 ---

@@ -3,3 +3,7 @@
 
 # Exclude IDE files.
 .idea/
+
+# Binaries built by `go build` in the demo directories.
+/termdashdemo/termdashdemo
+/widgets/*/*demo/*demo

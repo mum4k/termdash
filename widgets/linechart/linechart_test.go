@@ -1992,6 +1992,23 @@ func TestFixedYAxisLeavesGaps(t *testing.T) {
 	}
 }
 
+func TestFixedYAxisHoverBesideGap(t *testing.T) {
+	lc, err := New(BrailleOnly(), YAxisCustomScaleFixed(-1, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lc.Series("amplitude", []float64{2, 2, 0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	cvs := testcanvas.MustNew(image.Rect(0, 0, 3, 5))
+	if err := lc.Draw(cvs, &widgetapi.Meta{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := lc.ValueAt(cvs.Size(), image.Pt(1, 2)); !ok || got.X != 3 || got.Y != 0 {
+		t.Errorf("ValueAt => %+v, %t, want first visible sample (3, 0)", got, ok)
+	}
+}
+
 func TestFixedYAxisHoverAtLowerBound(t *testing.T) {
 	for _, tc := range []struct {
 		min, max float64

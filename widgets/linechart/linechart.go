@@ -599,6 +599,9 @@ type hoverSegment struct {
 	endY   int
 	start  samplePoint
 	end    samplePoint
+
+	// Inclusive bounds of the uninterrupted run that contains this segment.
+	first, last int
 }
 
 // hoverLayout determines the visible graph area, zoomed scales, and visible
@@ -683,6 +686,8 @@ func (lc *LineChart) hoverSegments(xd *axes.XDetails, yd *axes.YDetails) ([]hove
 					endY:   endY,
 					start:  start,
 					end:    end,
+					first:  segment[0].index,
+					last:   segment[len(segment)-1].index,
 				})
 			}
 		}
@@ -781,8 +786,13 @@ func (lc *LineChart) hoverSample(graphAr image.Rectangle, xd *axes.XDetails, seg
 			distance := math.Hypot(float64(hoverPixelX)-centerX, pixelY-centerY)
 			if !bestFound || distance < bestDistance {
 				bestDistance = distance
+				x := int(math.Round(xValue))
+				if lc.opts.yAxisMode == axes.YScaleModeFixed {
+					// A Braille cell may straddle a gap between runs.
+					x = max(segment.first, min(segment.last, x))
+				}
 				bestSample = Sample{
-					X: int(math.Round(xValue)) + 1,
+					X: x + 1,
 					Y: yValue,
 				}
 				bestFound = true

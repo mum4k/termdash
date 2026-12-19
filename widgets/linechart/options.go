@@ -54,6 +54,9 @@ func (o *options) validate() error {
 		if math.IsNaN(o.yAxisCustomScale.min) || math.IsNaN(o.yAxisCustomScale.max) {
 			return fmt.Errorf("both the min(%v) and the max(%v) provided as custom Y scale must be valid numbers", o.yAxisCustomScale.min, o.yAxisCustomScale.max)
 		}
+		if o.yAxisMode == axes.YScaleModeFixed && (math.IsInf(o.yAxisCustomScale.min, 0) || math.IsInf(o.yAxisCustomScale.max, 0)) {
+			return fmt.Errorf("the fixed Y scale bounds must be finite, got min(%v) and max(%v)", o.yAxisCustomScale.min, o.yAxisCustomScale.max)
+		}
 		if o.yAxisCustomScale.min >= o.yAxisCustomScale.max {
 			return fmt.Errorf("the min(%v) must be less than the max(%v) provided as custom Y scale", o.yAxisCustomScale.min, o.yAxisCustomScale.max)
 		}
@@ -129,13 +132,16 @@ func YLabelCellOpts(co ...cell.Option) Option {
 // axis will be adapted to the minimum value for all-positive series or the
 // maximum value for all-negative series. The Y axis still starts at the zero
 // value if the series contain both positive and negative values.
+// YAxisAdaptive has no effect when YAxisCustomScaleFixed is set.
 func YAxisAdaptive() Option {
 	return option(func(opts *options) {
-		opts.yAxisMode = axes.YScaleModeAdaptive
+		if opts.yAxisMode != axes.YScaleModeFixed {
+			opts.yAxisMode = axes.YScaleModeAdaptive
+		}
 	})
 }
 
-// customScale is the custom scale provided via the YAxisCustomScale option.
+// customScale stores the bounds supplied by the custom Y scale options.
 type customScale struct {
 	min, max float64
 }
@@ -179,6 +185,16 @@ func YAxisCustomScale(min, max float64) Option {
 	})
 }
 
+// YAxisCustomScaleFixed fixes the Y axis to the inclusive range [min, max].
+// Samples outside this range leave gaps in the line, and a ThresholdLine
+// outside it is hidden. Both bounds must be finite and min must be less than max.
+func YAxisCustomScaleFixed(min, max float64) Option {
+	return option(func(opts *options) {
+		opts.yAxisCustomScale = &customScale{min: min, max: max}
+		opts.yAxisMode = axes.YScaleModeFixed
+	})
+}
+
 // XAxisUnscaled when provided, stops the LineChart from rescaling the X axis
 // when it can't fit all the values in the series, instead the LineCharts only
 // displays the last n values that fit into its width. This is useful to create
@@ -208,7 +224,8 @@ func BrailleOnly() Option {
 }
 
 // ThresholdLine draws a horizontal guide across the plotted area at the
-// provided Y value.
+// provided Y value. With YAxisCustomScaleFixed, the line is visible only
+// within the inclusive bounds.
 //
 // This is useful for alarm and watermark displays where callers want a stable
 // visual threshold without managing a second synthetic series.

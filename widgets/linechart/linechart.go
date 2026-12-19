@@ -13,6 +13,7 @@
 // limitations under the License.
 
 // Package linechart contains a widget that displays line charts.
+// YAxisCustomScaleFixed keeps the vertical scale fixed as samples change.
 package linechart
 
 import (
@@ -125,11 +126,15 @@ func New(opts ...Option) (*LineChart, error) {
 	if err := opt.validate(); err != nil {
 		return nil, err
 	}
-	return &LineChart{
+	lc := &LineChart{
 		series:        map[string]*seriesValues{},
 		opts:          opt,
 		thresholdLine: opt.thresholdLine,
-	}, nil
+	}
+	if opt.yAxisMode == axes.YScaleModeFixed {
+		lc.yMin, lc.yMax = lc.yMinMax()
+	}
+	return lc, nil
 }
 
 // SeriesOption is used to provide options to Series.
@@ -176,6 +181,9 @@ func SeriesXLabels(labels map[int]string) SeriesOption {
 
 // yMinMax determines the min and max values for the Y axis.
 func (lc *LineChart) yMinMax() (float64, float64) {
+	if lc.opts.yAxisMode == axes.YScaleModeFixed {
+		return lc.opts.yAxisCustomScale.min, lc.opts.yAxisCustomScale.max
+	}
 	var (
 		minimums []float64
 		maximums []float64
@@ -215,6 +223,7 @@ func (lc *LineChart) ValueCapacity() int {
 // The provided position must be relative to the widget canvas, not the
 // terminal. A sample is only returned when the rendered line occupies the
 // hovered cell, which keeps hover readouts from appearing in empty graph space.
+// With YAxisCustomScaleFixed, ValueAt returns no sample in an out-of-range gap.
 func (lc *LineChart) ValueAt(size, pos image.Point) (Sample, bool) {
 	lc.mu.Lock()
 	defer lc.mu.Unlock()
@@ -237,14 +246,14 @@ func (lc *LineChart) ValueAt(size, pos image.Point) (Sample, bool) {
 		return Sample{}, false
 	}
 
-	sample, ok := hoverSample(graphAr, xd, segments, pos)
-	return sample, ok
+	return lc.hoverSample(graphAr, xd, segments, pos)
 }
 
 // Series sets the values that should be displayed as the line chart with the
 // provided label.
 // The values that should not be displayed on the line chart should be represented
 // as math.NaN values on the values slice.
+// With YAxisCustomScaleFixed, values outside the bounds are treated as missing.
 // Subsequent calls with the same label replace any previously provided values.
 func (lc *LineChart) Series(label string, values []float64, opts ...SeriesOption) error {
 	if label == "" {
@@ -255,6 +264,14 @@ func (lc *LineChart) Series(label string, values []float64, opts ...SeriesOption
 	defer lc.mu.Unlock()
 
 	series := newSeriesValues(values)
+	if lc.opts.yAxisMode == axes.YScaleModeFixed {
+		// Treat out-of-range points as gaps for drawing, downsampling and hover.
+		for i, value := range series.values {
+			if value < lc.yMin || value > lc.yMax {
+				series.values[i] = math.NaN()
+			}
+		}
+	}
 	for _, opt := range opts {
 		opt.set(series)
 	}
@@ -582,6 +599,9 @@ type hoverSegment struct {
 	endY   int
 	start  samplePoint
 	end    samplePoint
+
+	// Inclusive bounds of the uninterrupted run that contains this segment.
+	first, last int
 }
 
 // hoverLayout determines the visible graph area, zoomed scales, and visible
@@ -666,6 +686,8 @@ func (lc *LineChart) hoverSegments(xd *axes.XDetails, yd *axes.YDetails) ([]hove
 					endY:   endY,
 					start:  start,
 					end:    end,
+					first:  segment[0].index,
+					last:   segment[len(segment)-1].index,
 				})
 			}
 		}
@@ -706,7 +728,7 @@ func (lc *LineChart) hoveredSeriesCell(graphAr image.Rectangle, segments []hover
 }
 
 // hoverSample returns the nearest visible sample represented at pos.
-func hoverSample(graphAr image.Rectangle, xd *axes.XDetails, segments []hoverSegment, pos image.Point) (Sample, bool) {
+func (lc *LineChart) hoverSample(graphAr image.Rectangle, xd *axes.XDetails, segments []hoverSegment, pos image.Point) (Sample, bool) {
 	if len(segments) == 0 {
 		return Sample{}, false
 	}
@@ -750,12 +772,27 @@ func hoverSample(graphAr image.Rectangle, xd *axes.XDetails, segments []hoverSeg
 			if err != nil {
 				continue
 			}
-			yValue := segment.start.value + (segment.end.value-segment.start.value)*t
+			span := segment.end.value - segment.start.value
+			yValue := segment.start.value + span*t
+			if lc.opts.yAxisMode == axes.YScaleModeFixed {
+				switch {
+				case t == 1:
+					// Subtracting a large start value can lose the endpoint.
+					yValue = segment.end.value
+				case math.IsInf(span, 0):
+					yValue = (1-t)*segment.start.value + t*segment.end.value
+				}
+			}
 			distance := math.Hypot(float64(hoverPixelX)-centerX, pixelY-centerY)
 			if !bestFound || distance < bestDistance {
 				bestDistance = distance
+				x := int(math.Round(xValue))
+				if lc.opts.yAxisMode == axes.YScaleModeFixed {
+					// A Braille cell may straddle a gap between runs.
+					x = max(segment.first, min(segment.last, x))
+				}
 				bestSample = Sample{
-					X: int(math.Round(xValue)) + 1,
+					X: x + 1,
 					Y: yValue,
 				}
 				bestFound = true
@@ -786,6 +823,9 @@ func max(x, y int) int {
 // area when one is enabled.
 func (lc *LineChart) drawThresholdLine(bc *braille.Canvas, yd *axes.YDetails) error {
 	if lc.thresholdLine == nil {
+		return nil
+	}
+	if lc.opts.yAxisMode == axes.YScaleModeFixed && !(lc.yMin <= lc.thresholdLine.value && lc.thresholdLine.value <= lc.yMax) {
 		return nil
 	}
 

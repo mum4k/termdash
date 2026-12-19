@@ -29,6 +29,7 @@ func TestYLabels(t *testing.T) {
 		max         float64
 		graphHeight int
 		labelWidth  int
+		mode        YScaleMode
 		want        []*Label
 		wantErr     bool
 	}{
@@ -102,6 +103,19 @@ func TestYLabels(t *testing.T) {
 			},
 		},
 		{
+			desc:        "fixed scale keeps both bounds with an intermediate label",
+			min:         10,
+			max:         45,
+			graphHeight: 9,
+			labelWidth:  2,
+			mode:        YScaleModeFixed,
+			want: []*Label{
+				{NewValue(10, nonZeroDecimals), image.Point{0, 8}},
+				{NewValue(26, nonZeroDecimals), image.Point{0, 4}},
+				{NewValue(45, nonZeroDecimals), image.Point{0, 0}},
+			},
+		},
+		{
 			desc:        "multiple labels, last on the top",
 			min:         0,
 			max:         5,
@@ -129,7 +143,7 @@ func TestYLabels(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.desc, func(t *testing.T) {
-			scale, err := NewYScale(tc.min, tc.max, tc.graphHeight, nonZeroDecimals, YScaleModeAnchored, nil)
+			scale, err := NewYScale(tc.min, tc.max, tc.graphHeight, nonZeroDecimals, tc.mode, nil)
 			if err != nil {
 				t.Fatalf("NewYScale => unexpected error: %v", err)
 			}

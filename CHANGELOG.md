@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The `tcell` option `ClearStyle` now also applies to cells that set only some of
+  their colors or attributes, so they no longer show the terminal's own colors.
+
 ## [0.22.1] - 04-Dec-2026
 
 ### Changed

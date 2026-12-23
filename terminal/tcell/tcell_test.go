@@ -15,6 +15,7 @@
 package tcell
 
 import (
+	"image"
 	"testing"
 
 	tcell "github.com/gdamore/tcell/v2"
@@ -200,6 +201,60 @@ func TestNewTerminalClearStyle(t *testing.T) {
 
 			if diff := pretty.Compare(tc.want, got); diff != "" {
 				t.Errorf("newTerminal => unexpected diff (-want, +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestClearStyleAppliesToDefaultColors(t *testing.T) {
+	tests := []struct {
+		desc string
+		opts []cell.Option
+		want tcell.Style
+	}{
+		{
+			desc: "default background",
+			opts: []cell.Option{cell.FgColor(cell.ColorGreen)},
+			want: tcell.StyleDefault.Foreground(tcell.ColorGreen).Background(tcell.ColorBlack),
+		},
+		{
+			desc: "only an attribute",
+			opts: []cell.Option{cell.Bold()},
+			want: tcell.StyleDefault.Foreground(tcell.ColorRed).Background(tcell.ColorBlack).Bold(true),
+		},
+		{
+			desc: "keeps explicit colors",
+			opts: []cell.Option{cell.FgColor(cell.ColorGreen), cell.BgColor(cell.ColorBlue)},
+			want: tcell.StyleDefault.Foreground(tcell.ColorGreen).Background(tcell.ColorBlue),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.desc, func(t *testing.T) {
+			screen := tcell.NewSimulationScreen("UTF-8")
+			tcellNewScreen = func() (tcell.Screen, error) { return screen, nil }
+			term, err := New(ClearStyle(cell.ColorRed, cell.ColorBlack))
+			if err != nil {
+				t.Fatalf("New => unexpected error: %v", err)
+			}
+			defer term.Close()
+
+			if err := term.Clear(tc.opts...); err != nil {
+				t.Fatalf("Clear => unexpected error: %v", err)
+			}
+			if err := term.SetCell(image.Point{}, 'x', tc.opts...); err != nil {
+				t.Fatalf("SetCell => unexpected error: %v", err)
+			}
+			if err := term.Flush(); err != nil {
+				t.Fatalf("Flush => unexpected error: %v", err)
+			}
+
+			cells, _, _ := screen.GetContents()
+			if got := cells[0].Style; got != tc.want {
+				t.Errorf("SetCell => style %+v, want %+v", got, tc.want)
+			}
+			if got := cells[1].Style; got != tc.want {
+				t.Errorf("Clear => style %+v, want %+v", got, tc.want)
 			}
 		})
 	}

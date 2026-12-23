@@ -52,6 +52,7 @@ func ColorMode(cm terminalapi.ColorMode) Option {
 }
 
 // ClearStyle sets the style to use for tcell when clearing the screen.
+// Its colors also replace cell.ColorDefault in cells that are drawn.
 // Defaults to ColorDefault for foreground and background.
 func ClearStyle(fg, bg cell.Color) Option {
 	return option(func(t *Terminal) {
@@ -165,11 +166,23 @@ func (t *Terminal) Size() image.Point {
 	}
 }
 
+// cellStyle converts the cell options to a tcell style. Colors that are left at
+// cell.ColorDefault are taken from the ClearStyle option, because tcell applies
+// the screen style only to cells whose entire style is the default one.
+func (t *Terminal) cellStyle(opts ...cell.Option) tcell.Style {
+	o := cell.NewOptions(opts...)
+	if o.FgColor == cell.ColorDefault {
+		o.FgColor = t.clearStyle.FgColor
+	}
+	if o.BgColor == cell.ColorDefault {
+		o.BgColor = t.clearStyle.BgColor
+	}
+	return cellOptsToStyle(o, t.colorMode)
+}
+
 // Clear implements terminalapi.Terminal.Clear.
 func (t *Terminal) Clear(opts ...cell.Option) error {
-	o := cell.NewOptions(opts...)
-	st := cellOptsToStyle(o, t.colorMode)
-	t.screen.Fill(' ', st)
+	t.screen.Fill(' ', t.cellStyle(opts...))
 	return nil
 }
 
@@ -191,9 +204,7 @@ func (t *Terminal) HideCursor() {
 
 // SetCell implements terminalapi.Terminal.SetCell.
 func (t *Terminal) SetCell(p image.Point, r rune, opts ...cell.Option) error {
-	o := cell.NewOptions(opts...)
-	st := cellOptsToStyle(o, t.colorMode)
-	t.screen.SetContent(p.X, p.Y, r, nil, st)
+	t.screen.SetContent(p.X, p.Y, r, nil, t.cellStyle(opts...))
 	return nil
 }
 
